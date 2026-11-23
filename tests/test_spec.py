@@ -84,11 +84,35 @@ class TestZones:
             ('subnet = "10.0.1.0/24"\niface = 5', "not an interface name"),
             ('subnet = "10.0.1.0/24"\nsubnett = 1', "unknown key 'subnett'"),
             ('iface = "x"', "subnet is required"),
+            ('subnet = "10.0.1.0/24"\nsubnet6 = "10.0.1.0/24"', "is not an IPv6 network"),
+            ('subnet = "10.0.1.0/24"\nsubnet6 = "fd00:1::1/64"', "is not an IPv6 network"),
+            ('subnet = "10.0.1.0/24"\nsubnet6 = 5', "is not an IPv6 network"),
+            ('subnet = "10.0.1.0/24"\nsubnet6 = "::ffff:10.0.0.0/120"', "is not an IPv6 network"),
+            ('subnet = "10.0.1.0/24"\nsubnet6 = "fd00:1::/127"', "between /16 and /126"),
+            ('subnet = "10.0.1.0/24"\nsubnet6 = "fd00::/15"', "between /16 and /126"),
+            ('subnet = "10.0.1.0/24"\nsubnet6 = "fe80::/64"', "multicast, loopback, link-local"),
+            ('subnet = "10.0.1.0/24"\nsubnet6 = "ff02::/64"', "multicast, loopback, link-local"),
+            (
+                'subnet = "10.0.1.0/24"\nsubnet6 = "fd00:1::/64"\n[zones.x]\nsubnet = "10.9.0.0/24"\n'
+                'subnet6 = "fd00:1::/80"',
+                "subnet6 fd00:1::/80 overlaps zone lan",
+            ),
         ],
     )
     def test_bad_zones(self, change, message):
         text = ZONES.replace('[zones.lan]\nsubnet = "10.0.1.0/24"', "[zones.lan]\n" + change)
         assert message in bad(text)
+
+    def test_subnet6_is_accepted_and_changes_nothing_else(self):
+        s = parse(
+            ZONES.replace(
+                '[zones.lan]\nsubnet = "10.0.1.0/24"',
+                '[zones.lan]\nsubnet = "10.0.1.0/24"\nsubnet6 = "fd00:1::/64"',
+            )
+        )
+        assert str(s.zones["lan"].subnet6) == "fd00:1::/64"
+        assert s.zones["wan"].subnet6 is None
+        assert str(s.zones["lan"].host_ip) == "10.0.1.2"
 
     @pytest.mark.parametrize("name", ["fw", "Lan", "1lan", "a b", "a;b", "x" * 16, "ünï", "a.b"])
     def test_bad_zone_names(self, name):

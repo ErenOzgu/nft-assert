@@ -308,6 +308,7 @@ Paths are relative to the spec file.
 |---|---|---|
 | `file` | `[ruleset]` | The ruleset to load. It is read with `nft -f`, so `include` and `define` work, and `include` finds files next to it. |
 | `subnet` | `[zones.NAME]` | Required. An IPv4 network from /8 to /29. Zones must not overlap. |
+| `subnet6` | `[zones.NAME]` | Optional. An IPv6 network from /16 to /126 (for example `fd00:1::/64`), with zero host bits, not multicast, loopback or link-local, and not overlapping another zone's `subnet6`. It is only checked for now: the lab and the probes still use IPv4 (IPv6 support is coming in steps, see ROADMAP.md). |
 | `iface` | `[zones.NAME]` | The firewall's interface towards this zone, the name your ruleset uses in `iifname` and `oifname`. Defaults to the zone name. |
 | `fw_address` | `[zones.NAME]` | The firewall's address in the zone. Defaults to the first host address. |
 | `host_address` | `[zones.NAME]` | The zone's host. Defaults to the second host address. |

@@ -37,6 +37,8 @@ class Zone:
     iface: str  # the firewall's interface towards this zone
     fw_ip: ipaddress.IPv4Address
     host_ip: ipaddress.IPv4Address
+    # Parsed and checked, not used yet: IPv6 is being added in steps (see ROADMAP.md).
+    subnet6: ipaddress.IPv6Network | None = None
 
 
 @dataclass(frozen=True)
@@ -146,6 +148,27 @@ def _ip(text: Any, where: str) -> ipaddress.IPv4Address:
         raise SpecError(f"{where}: {text!r} is not an IPv4 address") from None
 
 
+def _subnet6(value: Any, where: str, taken: list[Zone]) -> ipaddress.IPv6Network:
+    try:
+        if not isinstance(value, str):
+            raise TypeError
+        net = ipaddress.IPv6Network(value, strict=True)
+    except (ValueError, TypeError):
+        raise SpecError(
+            f"{where}: subnet6 {value!r} is not an IPv6 network such as fd00:1::/64 (host bits must be zero)"
+        ) from None
+    if net.version != 6 or net.network_address.ipv4_mapped is not None:
+        raise SpecError(f"{where}: subnet6 {net} is not an IPv6 network")
+    if net.prefixlen > 126 or net.prefixlen < 16:
+        raise SpecError(f"{where}: subnet6 {net} must be between /16 and /126")
+    if net.is_multicast or net.is_loopback or net.is_link_local or net.is_unspecified:
+        raise SpecError(f"{where}: subnet6 {net} is multicast, loopback, link-local or unspecified")
+    for other in taken:
+        if other.subnet6 is not None and other.subnet6.overlaps(net):
+            raise SpecError(f"{where}: subnet6 {net} overlaps zone {other.name} ({other.subnet6})")
+    return net
+
+
 def _zone(name: str, raw: Any, taken: list[Zone]) -> Zone:
     where = f"[zones.{name}]"
     if not ZONE_NAME.fullmatch(name):
@@ -154,7 +177,7 @@ def _zone(name: str, raw: Any, taken: list[Zone]) -> Zone:
         )
     if name == FW:
         raise SpecError(f"{where}: 'fw' is the firewall itself and cannot be a zone name")
-    t = _table(raw, where, {"subnet", "iface", "fw_address", "host_address"})
+    t = _table(raw, where, {"subnet", "subnet6", "iface", "fw_address", "host_address"})
     if "subnet" not in t:
         raise SpecError(f'{where}: subnet is required, for example subnet = "10.0.1.0/24"')
     try:
@@ -181,6 +204,7 @@ def _zone(name: str, raw: Any, taken: list[Zone]) -> Zone:
             raise SpecError(f"{where}: {what} {ip} is not a usable address of {net}")
     if fw_ip == host_ip:
         raise SpecError(f"{where}: fw_address and host_address are the same address")
+    net6 = _subnet6(t["subnet6"], where, taken) if "subnet6" in t else None
     iface = t.get("iface", name)
     if not isinstance(iface, str) or not IFACE_NAME.fullmatch(iface):
         raise SpecError(
@@ -191,7 +215,7 @@ def _zone(name: str, raw: Any, taken: list[Zone]) -> Zone:
             raise SpecError(f"{where}: subnet {net} overlaps zone {other.name} ({other.subnet})")
         if other.iface == iface:
             raise SpecError(f"{where}: iface {iface!r} is already used by zone {other.name}")
-    return Zone(name, net, iface, fw_ip, host_ip)
+    return Zone(name, net, iface, fw_ip, host_ip, net6)
 
 
 def parse_probe(text: Any, where: str) -> tuple[str, int | None]:

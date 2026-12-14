@@ -372,7 +372,19 @@ class TestTheLabItself:
                 r = lab.run(
                     ["ip", "netns", "exec", lb.ns[src], "ping", "-6", "-c", "1", "-W", "2", dst], check=False
                 )
-                assert r.returncode == 0, f"{src} cannot reach {dst}: {r.stdout}{r.stderr}"
+                if r.returncode != 0:
+                    why = "".join(
+                        lab.run(
+                            ["ip", "netns", "exec", lb.ns[lab.FW if ns == "fw" else "a"], *cmd], check=False
+                        ).stdout
+                        for ns, cmd in (
+                            ("fw", ["ip", "-6", "route"]),
+                            ("fw", ["cat", "/proc/sys/net/ipv6/conf/all/forwarding"]),
+                            ("fw", ["nft", "list", "ruleset"]),
+                            ("z-a", ["ip", "-6", "route"]),
+                        )
+                    )
+                    raise AssertionError(f"{src} cannot reach {dst}: {r.stdout}{r.stderr}\n{why}")
 
     def test_sanity_can_be_skipped(self, tmp_path):
         run = check(tmp_path, forward_ruleset(), '[expect.drop]\n"a -> b" = ["tcp/22"]\n', do_sanity=False)

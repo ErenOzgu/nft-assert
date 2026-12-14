@@ -8,6 +8,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/), versions follow [SemVer
 - `subnet6` in a zone is accepted and validated (an IPv6 network from /16 to /126 with zero host bits, not multicast,
   loopback or link-local, not overlapping another zone's `subnet6`). Nothing uses it yet; it is the first step of
   IPv6 support, and a bad value is a spec error instead of an unknown key.
+- A zone with `subnet6` is dual-stack in the lab: the firewall gets the first address of the network and the zone
+  host the second, IPv6 and IPv6 forwarding are switched on (they stay off for a spec without `subnet6`), and the host
+  routes its IPv6 default through the firewall. Probes still go over IPv4 only; this is step 2 of the IPv6 work.
 
 ## 0.2.0 - 2026-11-02
 

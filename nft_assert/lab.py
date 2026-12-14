@@ -192,6 +192,8 @@ class Lab:
                 self._sysctl(name, path, value, required)
         self._sysctl(self.ns[FW], "net/ipv4/ip_forward", "1", True)
         fw = self.ns[FW]
+        if any(z.subnet6 is not None for z in self.spec.zones.values()):
+            self._enable_ipv6()
         for zone in self.spec.zones.values():
             host = self.ns[zone.name]
             self._ip(
@@ -202,6 +204,19 @@ class Lab:
             self._ip("-n", fw, "addr", "add", f"{zone.fw_ip}/{zone.subnet.prefixlen}", "dev", zone.iface)
             self._ip("-n", host, "addr", "add", f"{zone.host_ip}/{zone.subnet.prefixlen}", "dev", "eth0")
             self._ip("-n", host, "route", "add", "default", "via", str(zone.fw_ip))
+            if zone.subnet6 is not None:
+                bits = zone.subnet6.prefixlen
+                # nodad: no wait for duplicate address detection, the address is usable at once
+                self._ip("-n", fw, "addr", "add", f"{zone.fw_ip6}/{bits}", "dev", zone.iface, "nodad")
+                self._ip("-n", host, "addr", "add", f"{zone.host_ip6}/{bits}", "dev", "eth0", "nodad")
+                self._ip("-n", host, "-6", "route", "add", "default", "via", str(zone.fw_ip6))
+
+    def _enable_ipv6(self) -> None:
+        """Undo the lab's default (IPv6 off) before the veth pairs exist, so they are created with IPv6 on."""
+        for name in self.ns.values():
+            self._sysctl(name, "net/ipv6/conf/all/disable_ipv6", "0", True)
+            self._sysctl(name, "net/ipv6/conf/default/disable_ipv6", "0", True)
+        self._sysctl(self.ns[FW], "net/ipv6/conf/all/forwarding", "1", True)
 
     def rate_limited(self) -> int:
         """How many ICMP errors the kernel has held back since the lab was built (0 where it does not say)."""

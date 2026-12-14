@@ -358,6 +358,53 @@ class TestTheLabItself:
             with pytest.raises(lab.LabError, match="the lab is broken, not your ruleset"):
                 engine.sanity(lb, spec, [spec.expectations[0].flow], 0.5)
 
+    def test_subnet6_gives_the_zones_working_ipv6(self, tmp_path):
+        zones = (
+            '[ruleset]\nfile = "fw.nft"\n[zones.a]\nsubnet = "10.1.0.0/24"\niface = "ea"\nsubnet6 = "fd00:a::/64"\n'
+            '[zones.b]\nsubnet = "10.2.0.0/24"\niface = "eb"\nsubnet6 = "fd00:b::/64"\n'
+        )
+        spec = S.load(make_spec(tmp_path, "", zones=zones))
+        with lab.Lab(spec) as lb:
+            lb.nft(
+                "-f", "-", input=forward_ruleset("ip6 daddr fd00:b::2 accept", "ip6 saddr fd00:b::2 accept")
+            )
+            for src, dst in (("a", "fd00:a::1"), ("a", "fd00:b::2"), ("b", "fd00:a::2")):
+                r = lab.run(
+                    ["ip", "netns", "exec", lb.ns[src], "ping", "-6", "-c", "3", "-W", "2", dst], check=False
+                )
+                if r.returncode != 0:
+                    why = "".join(
+                        lab.run(
+                            [
+                                "ip",
+                                "netns",
+                                "exec",
+                                lb.ns[lab.FW if ns == "fw" else ns.removeprefix("z-")],
+                                *cmd,
+                            ],
+                            check=False,
+                        ).stdout
+                        for ns, cmd in (
+                            ("fw", ["ip", "-6", "route"]),
+                            ("fw", ["ip", "-6", "neigh"]),
+                            (
+                                "fw",
+                                [
+                                    "sh",
+                                    "-c",
+                                    "grep . /proc/sys/net/ipv6/conf/*/forwarding /proc/sys/net/ipv6/conf/*/disable_ipv6",
+                                ],
+                            ),
+                            ("b", ["ip", "-6", "addr"]),
+                            ("fw", ["ip", "-6", "neigh"]),
+                            ("b", ["ip", "-6", "route"]),
+                            ("fw", ["cat", "/proc/sys/net/ipv6/conf/all/forwarding"]),
+                            ("fw", ["nft", "list", "ruleset"]),
+                            ("z-a", ["ip", "-6", "route"]),
+                        )
+                    )
+                    raise AssertionError(f"{src} cannot reach {dst}: {r.stdout}{r.stderr}\n{why}")
+
     def test_sanity_can_be_skipped(self, tmp_path):
         run = check(tmp_path, forward_ruleset(), '[expect.drop]\n"a -> b" = ["tcp/22"]\n', do_sanity=False)
         assert run.sanity_checked == 0 and not run.failed

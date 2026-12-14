@@ -358,6 +358,22 @@ class TestTheLabItself:
             with pytest.raises(lab.LabError, match="the lab is broken, not your ruleset"):
                 engine.sanity(lb, spec, [spec.expectations[0].flow], 0.5)
 
+    def test_subnet6_gives_the_zones_working_ipv6(self, tmp_path):
+        zones = (
+            '[zones.a]\nsubnet = "10.1.0.0/24"\niface = "ea"\nsubnet6 = "fd00:a::/64"\n'
+            '[zones.b]\nsubnet = "10.2.0.0/24"\niface = "eb"\nsubnet6 = "fd00:b::/64"\n'
+        )
+        spec = S.load(make_spec(tmp_path, "", zones=zones))
+        with lab.Lab(spec) as lb:
+            lb.nft(
+                "-f", "-", input=forward_ruleset("ip6 daddr fd00:b::2 accept", "ip6 saddr fd00:b::2 accept")
+            )
+            for src, dst in (("a", "fd00:a::1"), ("a", "fd00:b::2"), ("b", "fd00:a::2")):
+                r = lab.run(
+                    ["ip", "netns", "exec", lb.ns[src], "ping", "-6", "-c", "1", "-W", "2", dst], check=False
+                )
+                assert r.returncode == 0, f"{src} cannot reach {dst}: {r.stdout}{r.stderr}"
+
     def test_sanity_can_be_skipped(self, tmp_path):
         run = check(tmp_path, forward_ruleset(), '[expect.drop]\n"a -> b" = ["tcp/22"]\n', do_sanity=False)
         assert run.sanity_checked == 0 and not run.failed

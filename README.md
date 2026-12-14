@@ -308,7 +308,7 @@ Paths are relative to the spec file.
 |---|---|---|
 | `file` | `[ruleset]` | The ruleset to load. It is read with `nft -f`, so `include` and `define` work, and `include` finds files next to it. |
 | `subnet` | `[zones.NAME]` | Required. An IPv4 network from /8 to /29. Zones must not overlap. |
-| `subnet6` | `[zones.NAME]` | Optional. An IPv6 network from /16 to /126 (for example `fd00:1::/64`), with zero host bits, not multicast, loopback or link-local, and not overlapping another zone's `subnet6`. It is only checked for now: the lab and the probes still use IPv4 (IPv6 support is coming in steps, see ROADMAP.md). |
+| `subnet6` | `[zones.NAME]` | Optional. An IPv6 network from /16 to /126 (for example `fd00:1::/64`), with zero host bits, not multicast, loopback or link-local, and not overlapping another zone's `subnet6`. The lab gives the firewall the first address of it and the zone host the second (`fd00:1::1` and `fd00:1::2` for `fd00:1::/64`), turns IPv6 and IPv6 forwarding on for the lab, and routes the host's IPv6 default through the firewall. The probes and the sanity pass still use IPv4 only (IPv6 support is coming in steps, see ROADMAP.md). |
 | `iface` | `[zones.NAME]` | The firewall's interface towards this zone, the name your ruleset uses in `iifname` and `oifname`. Defaults to the zone name. |
 | `fw_address` | `[zones.NAME]` | The firewall's address in the zone. Defaults to the first host address. |
 | `host_address` | `[zones.NAME]` | The zone's host. Defaults to the second host address. |
@@ -437,7 +437,7 @@ zone host  eth0 ---- <iface> [ firewall: your ruleset is loaded here ] <iface> -
 
 ## What it cannot do
 
-* **IPv4 only.** IPv6 is switched off inside the lab, where the kernel allows it.
+* **IPv4 probes only.** IPv6 is switched off inside the lab unless a zone has `subnet6`; then the lab is dual-stack, but nothing is probed over IPv6 yet.
 * One host per zone, and three kinds of traffic: TCP connect, UDP datagram, ICMP echo. No other ICMP types, no
   fragments, no connection tracking helpers (FTP and friends), no throughput or performance.
 * **Stateful and rate-limited rules are order-sensitive.** A rule such as `limit rate 5/second` or a meter is

@@ -37,8 +37,18 @@ class Zone:
     iface: str  # the firewall's interface towards this zone
     fw_ip: ipaddress.IPv4Address
     host_ip: ipaddress.IPv4Address
-    # Parsed and checked, not used yet: IPv6 is being added in steps (see ROADMAP.md).
+    # IPv6 is being added in steps (see ROADMAP.md): the lab addresses the veth pair, the probes are still IPv4.
     subnet6: ipaddress.IPv6Network | None = None
+
+    @property
+    def fw_ip6(self) -> ipaddress.IPv6Address | None:
+        """The firewall's IPv6 address in this zone: the first address of ``subnet6``."""
+        return self.subnet6[1] if self.subnet6 is not None else None
+
+    @property
+    def host_ip6(self) -> ipaddress.IPv6Address | None:
+        """The zone host's IPv6 address: the second address of ``subnet6``."""
+        return self.subnet6[2] if self.subnet6 is not None else None
 
 
 @dataclass(frozen=True)

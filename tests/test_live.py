@@ -360,7 +360,7 @@ class TestTheLabItself:
 
     def test_subnet6_gives_the_zones_working_ipv6(self, tmp_path):
         zones = (
-            '[zones.a]\nsubnet = "10.1.0.0/24"\niface = "ea"\nsubnet6 = "fd00:a::/64"\n'
+            '[ruleset]\nfile = "fw.nft"\n[zones.a]\nsubnet = "10.1.0.0/24"\niface = "ea"\nsubnet6 = "fd00:a::/64"\n'
             '[zones.b]\nsubnet = "10.2.0.0/24"\niface = "eb"\nsubnet6 = "fd00:b::/64"\n'
         )
         spec = S.load(make_spec(tmp_path, "", zones=zones))

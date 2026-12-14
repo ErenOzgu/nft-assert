@@ -375,10 +375,28 @@ class TestTheLabItself:
                 if r.returncode != 0:
                     why = "".join(
                         lab.run(
-                            ["ip", "netns", "exec", lb.ns[lab.FW if ns == "fw" else "a"], *cmd], check=False
+                            [
+                                "ip",
+                                "netns",
+                                "exec",
+                                lb.ns[lab.FW if ns == "fw" else ns.removeprefix("z-")],
+                                *cmd,
+                            ],
+                            check=False,
                         ).stdout
                         for ns, cmd in (
                             ("fw", ["ip", "-6", "route"]),
+                            ("fw", ["ip", "-6", "neigh"]),
+                            (
+                                "fw",
+                                [
+                                    "sh",
+                                    "-c",
+                                    "grep . /proc/sys/net/ipv6/conf/*/forwarding /proc/sys/net/ipv6/conf/*/disable_ipv6",
+                                ],
+                            ),
+                            ("b", ["ip", "-6", "addr"]),
+                            ("b", ["ip", "-6", "route"]),
                             ("fw", ["cat", "/proc/sys/net/ipv6/conf/all/forwarding"]),
                             ("fw", ["nft", "list", "ruleset"]),
                             ("z-a", ["ip", "-6", "route"]),

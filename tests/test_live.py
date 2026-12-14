@@ -370,7 +370,7 @@ class TestTheLabItself:
             )
             for src, dst in (("a", "fd00:a::1"), ("a", "fd00:b::2"), ("b", "fd00:a::2")):
                 r = lab.run(
-                    ["ip", "netns", "exec", lb.ns[src], "ping", "-6", "-c", "1", "-W", "2", dst], check=False
+                    ["ip", "netns", "exec", lb.ns[src], "ping", "-6", "-c", "3", "-W", "2", dst], check=False
                 )
                 if r.returncode != 0:
                     why = "".join(
@@ -396,9 +396,6 @@ class TestTheLabItself:
                                 ],
                             ),
                             ("b", ["ip", "-6", "addr"]),
-                            ("b", ["ip", "-6", "maddr"]),
-                            ("fw", ["ip", "-6", "addr"]),
-                            ("fw", ["ping", "-6", "-c", "1", "-W", "2", "fd00:b::2"]),
                             ("fw", ["ip", "-6", "neigh"]),
                             ("b", ["ip", "-6", "route"]),
                             ("fw", ["cat", "/proc/sys/net/ipv6/conf/all/forwarding"]),

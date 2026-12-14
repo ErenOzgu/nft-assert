@@ -4,6 +4,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/), versions follow [SemVer
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-14
+
 ### Added
 - `subnet6` in a zone is accepted and validated (an IPv6 network from /16 to /126 with zero host bits, not multicast,
   loopback or link-local, not overlapping another zone's `subnet6`). Nothing uses it yet; it is the first step of
